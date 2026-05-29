@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login | Online Learning Platform</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <h1 class="logo">🎓 LearnHub</h1>
+            <div class="nav-links">
+                <a href="index.html" class="nav-link">Home</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="auth-container">
+        <div class="auth-form-wrapper">
+            <div class="form-toggle">
+                <button class="toggle-btn active" id="loginToggle">Login</button>
+                <button class="toggle-btn" id="signupToggle">Sign Up</button>
+            </div>
+
+            <!-- Login Form -->
+            <div id="loginForm" class="form-container active">
+                <h2>Welcome Back</h2>
+                <form id="loginFormElement">
+                    <div class="form-group">
+                        <label for="loginEmail">Email Address</label>
+                        <input type="email" id="loginEmail" name="email" required placeholder="Enter your email">
+                    </div>
+                    <div class="form-group">
+                        <label for="loginPassword">Password</label>
+                        <input type="password" id="loginPassword" name="password" required placeholder="Enter your password">
+                    </div>
+                    <button type="submit" class="btn btn-primary">Login</button>
+                </form>
+                <p class="form-footer">Don't have an account? <a href="#" onclick="toggleForms()">Sign up here</a></p>
+            </div>
+
+            <!-- Signup Form -->
+            <div id="signupForm" class="form-container">
+                <h2>Create Your Account</h2>
+                <form id="signupFormElement">
+                    <div class="form-group">
+                        <label for="signupFullName">Full Name</label>
+                        <input type="text" id="signupFullName" name="fullName" required placeholder="Enter your full name">
+                    </div>
+                    <div class="form-group">
+                        <label for="signupEmail">Email Address</label>
+                        <input type="email" id="signupEmail" name="email" required placeholder="Enter your email">
+                    </div>
+                    <div class="form-group">
+                        <label for="signupPassword">Password</label>
+                        <input type="password" id="signupPassword" name="password" required placeholder="Create a password">
+                    </div>
+                    <div class="form-group">
+                        <label for="signupRole">I am a:</label>
+                        <select id="signupRole" name="role" required>
+                            <option value="">Select your role</option>
+                            <option value="STUDENT">Student (Learner)</option>
+                            <option value="PROVIDER">Course Provider</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="organizationGroup" style="display: none;">
+                        <label for="signupOrganization">Organization/Company (Optional)</label>
+                        <input type="text" id="signupOrganization" name="organization" placeholder="Your organization name">
+                    </div>
+                    <button type="submit" class="btn btn-primary">Sign Up</button>
+                </form>
+                <p class="form-footer">Already have an account? <a href="#" onclick="toggleForms()">Login here</a></p>
+            </div>
+
+            <div id="message" class="message"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://127.0.0.1:8080';
+
+        function toggleForms() {
+            const loginForm = document.getElementById('loginForm');
+            const signupForm = document.getElementById('signupForm');
+            const loginToggle = document.getElementById('loginToggle');
+            const signupToggle = document.getElementById('signupToggle');
+
+            loginForm.classList.toggle('active');
+            signupForm.classList.toggle('active');
+            loginToggle.classList.toggle('active');
+            signupToggle.classList.toggle('active');
+        }
+
+        // Show/hide organization field based on role
+        document.getElementById('signupRole').addEventListener('change', function() {
+            const orgGroup = document.getElementById('organizationGroup');
+            if (this.value === 'PROVIDER') {
+                orgGroup.style.display = 'block';
+            } else {
+                orgGroup.style.display = 'none';
+            }
+        });
+
+        // Login Form Handler
+        document.getElementById('loginFormElement').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/auth/login`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ email, password })
+                });
+
+                // Safely parse response: only call .json() when content-type is JSON
+                const contentType = response.headers.get('content-type') || '';
+                let data = {};
+                if (contentType.includes('application/json')) {
+                    try {
+                        data = await response.json();
+                    } catch (e) {
+                        console.warn('Empty or invalid JSON body:', e);
+                    }
+                } else {
+                    // If server returned non-JSON (or empty) body, try text and use status to infer message
+                    const text = await response.text();
+                    if (text) {
+                        try {
+                            data = JSON.parse(text);
+                        } catch (e) {
+                            data = { message: text };
+                        }
+                    }
+                }
+
+                if (response.ok && data.token) {
+                    // Store auth details
+                    localStorage.setItem('authToken', data.token);
+                    localStorage.setItem('userId', data.userId);
+                    localStorage.setItem('userRole', data.role);
+                    localStorage.setItem('userEmail', data.email);
+                    localStorage.setItem('fullName', data.fullName);
+
+                    showMessage('Login successful! Redirecting...', 'success');
+                    setTimeout(() => {
+                        if (data.role === 'ADMIN') {
+                            window.location.href = 'admin-dashboard.html';
+                        } else if (data.role === 'PROVIDER') {
+                            window.location.href = 'provider-dashboard.html';
+                        } else {
+                            window.location.href = 'mycourses.html';
+                        }
+                    }, 1000);
+                } else {
+                    const message = (data && data.message) ? data.message : (response.status === 401 ? 'Invalid credentials' : `Login failed (${response.status})`);
+                    showMessage(message, 'error');
+                }
+            } catch (error) {
+                showMessage('Error: ' + error.message, 'error');
+            }
+        });
+
+        // Signup Form Handler
+        document.getElementById('signupFormElement').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const fullName = document.getElementById('signupFullName').value;
+            const email = document.getElementById('signupEmail').value;
+            const password = document.getElementById('signupPassword').value;
+            const role = document.getElementById('signupRole').value;
+            const organization = document.getElementById('signupOrganization').value;
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/auth/signup`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        email,
+                        fullName,
+                        password,
+                        role,
+                        organization: role === 'PROVIDER' ? organization : null
+                    })
+                });
+
+                // Safely parse response: only call .json() when content-type is JSON
+                const contentType = response.headers.get('content-type') || '';
+                let data = {};
+                if (contentType.includes('application/json')) {
+                    try {
+                        data = await response.json();
+                    } catch (e) {
+                        console.warn('Empty or invalid JSON body:', e);
+                    }
+                } else {
+                    const text = await response.text();
+                    if (text) {
+                        try {
+                            data = JSON.parse(text);
+                        } catch (e) {
+                            data = { message: text };
+                        }
+                    }
+                }
+
+                if (response.ok && data.token) {
+                    // Store auth details
+                    localStorage.setItem('authToken', data.token);
+                    localStorage.setItem('userId', data.userId);
+                    localStorage.setItem('userRole', data.role);
+                    localStorage.setItem('userEmail', data.email);
+                    localStorage.setItem('fullName', data.fullName);
+
+                    showMessage('Account created successfully! Redirecting...', 'success');
+                    setTimeout(() => {
+                        if (data.role === 'ADMIN') {
+                            window.location.href = 'admin-dashboard.html';
+                        } else if (data.role === 'PROVIDER') {
+                            window.location.href = 'provider-dashboard.html';
+                        } else {
+                            window.location.href = 'mycourses.html';
+                        }
+                    }, 1000);
+                } else {
+                    const message = (data && data.message) ? data.message : (response.status === 400 ? 'Signup failed: bad request' : `Signup failed (${response.status})`);
+                    showMessage(message, 'error');
+                }
+            } catch (error) {
+                showMessage('Error: ' + error.message, 'error');
+            }
+        });
+
+        function showMessage(message, type) {
+            const msgDiv = document.getElementById('message');
+            msgDiv.textContent = message;
+            msgDiv.className = `message ${type}`;
+            msgDiv.style.display = 'block';
+            setTimeout(() => {
+                msgDiv.style.display = 'none';
+            }, 5000);
+        }
+
+        // Check if user is already logged in
+        window.addEventListener('load', () => {
+            const token = localStorage.getItem('authToken');
+            if (token) {
+                // Redirect to appropriate dashboard
+                const role = localStorage.getItem('userRole');
+                if (role === 'ADMIN') {
+                    window.location.href = 'admin-dashboard.html';
+                } else if (role === 'PROVIDER') {
+                    window.location.href = 'provider-dashboard.html';
+                } else {
+                    window.location.href = 'mycourses.html';
+                }
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Online Learning Platform - Master Your Skills</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .user-auth-btns {
+            display: flex;
+            gap: 10px;
+            margin-left: 20px;
+        }
+        .auth-btn {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.3s;
+        }
+        .auth-btn:hover {
+            background: #2980b9;
+        }
+        .logout-btn {
+            background: #e74c3c;
+        }
+        .logout-btn:hover {
+            background: #c0392b;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <h1 class="logo">🎓 LearnHub</h1>
+            <div class="nav-links">
+                <a href="#home" class="nav-link active">Home</a>
+                <a href="#courses" class="nav-link">Courses</a>
+                <a href="mycourses.html" class="nav-link highlight">My Courses</a>
+                <div class="user-auth-btns" id="authButtons">
+                    <a href="login.html" class="auth-btn">Login</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="hero-content">
+            <h2>Master New Skills Today</h2>
+            <p>Learn from industry experts and grow your career</p>
+            <div class="hero-stats">
+                <div class="stat"><strong>50K+</strong> Students</div>
+                <div class="stat"><strong>200+</strong> Courses</div>
+                <div class="stat"><strong>4.8★</strong> Rating</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Search & Filter Section -->
+    <section class="search-section">
+        <div class="container">
+            <div class="search-wrapper">
+                <input type="text" id="search" placeholder="🔍 Search courses by title or description..." class="search-box">
+                <div class="filter-buttons">
+                    <button class="filter-btn active" data-filter="all">All</button>
+                    <button class="filter-btn" data-filter="Programming">Programming</button>
+                    <button class="filter-btn" data-filter="Web">Web</button>
+                    <button class="filter-btn" data-filter="Data">Data</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Featured Courses -->
+    <section class="featured-section">
+        <div class="container">
+            <h3 class="section-title">⭐ Featured Courses</h3>
+            <div id="featured-list" class="featured-list"></div>
+        </div>
+    </section>
+
+    <!-- All Courses -->
+    <section class="courses-section">
+        <div class="container">
+            <h3 class="section-title">📚 All Courses</h3>
+            <div id="course-list" class="course-list"></div>
+        </div>
+    </section>
+
+    <!-- Course Detail Modal -->
+    <div id="courseModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <div class="modal-body">
+                <h2 id="modalTitle"></h2>
+                <div class="modal-rating" id="modalRating"></div>
+                
+                <div class="modal-section">
+                    <h3>About This Course</h3>
+                    <p id="modalDescription"></p>
+                </div>
+
+                <div class="modal-section">
+                    <h3>📖 Course Contents</h3>
+                    <ul id="modalContents"></ul>
+                </div>
+
+                <div class="modal-section">
+                    <h3>📊 Course Info</h3>
+                    <div class="course-info">
+                        <div><strong>Students Enrolled:</strong> <span id="modalStudents"></span></div>
+                        <div><strong>Provider:</strong> <span id="modalProvider"></span></div>
+                    </div>
+                </div>
+
+                <div class="modal-actions">
+                    <button id="enrollBtn" class="btn-enroll">Enroll in Course</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="footer-content">
+            <p>&copy; 2024 LearnHub. All rights reserved.</p>
+            <div class="footer-links">
+                <a href="#">About</a>
+                <a href="#">Contact</a>
+                <a href="#">Privacy</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        const API_BASE_URL = 'http://127.0.0.1:8080';
+        let authToken = localStorage.getItem('authToken');
+        let userId = localStorage.getItem('userId');
+
+        // Update auth buttons on page load
+        window.addEventListener('load', () => {
+            updateAuthButtons();
+            loadCoursesFromAPI();
+        });
+
+        function updateAuthButtons() {
+            const authButtons = document.getElementById('authButtons');
+            if (authToken && userId) {
+                const fullName = localStorage.getItem('fullName') || 'User';
+                const role = localStorage.getItem('userRole');
+                authButtons.innerHTML = `
+                    <span style="color: white; padding: 10px;">${fullName}</span>
+                    <button class="auth-btn logout-btn" onclick="logout()">Logout</button>
+                `;
+                if (role === 'ADMIN') {
+                    authButtons.innerHTML += `<a href="admin-dashboard.html" class="auth-btn" style="background: #9b59b6;">Admin Panel</a>`;
+                } else if (role === 'PROVIDER') {
+                    authButtons.innerHTML += `<a href="provider-dashboard.html" class="auth-btn" style="background: #1abc9c;">Provider Panel</a>`;
+                }
+            }
+        }
+
+        function logout() {
+            localStorage.clear();
+            authToken = null;
+            userId = null;
+            updateAuthButtons();
+            location.reload();
+        }
+
+        async function loadCoursesFromAPI() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/courses`);
+                const courses = await response.json();
+                displayCourses(courses);
+            } catch (error) {
+                console.error('Error loading courses:', error);
+                // Fallback to sample data if API fails
+                loadSampleCourses();
+            }
+        }
+
+        function displayCourses(courses) {
+            const courseList = document.getElementById('course-list');
+            const featuredList = document.getElementById('featured-list');
+
+            courseList.innerHTML = courses.map(course => `
+                <div class="course-card" onclick="openCourseDetail(event, '${course.id}', '${course.title}', '${course.description}', ${course.enrolledStudentIds ? course.enrolledStudentIds.length : 0}, '${course.providerName || 'LearnHub'}')">
+                    <div class="course-image" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); height: 150px; border-radius: 8px 8px 0 0;"></div>
+                    <h3>${course.title}</h3>
+                    <p>${course.description}</p>
+                    <p style="font-size: 12px; color: #7f8c8d;">By ${course.providerName || 'LearnHub'}</p>
+                    <p style="font-size: 14px;"><strong>📚 Students: ${course.enrolledStudentIds ? course.enrolledStudentIds.length : 0}</strong></p>
+                </div>
+            `).join('');
+
+            featuredList.innerHTML = courses.slice(0, 3).map(course => `
+                <div class="featured-card" onclick="openCourseDetail(event, '${course.id}', '${course.title}', '${course.description}', ${course.enrolledStudentIds ? course.enrolledStudentIds.length : 0}, '${course.providerName || 'LearnHub'}')">
+                    <div class="featured-image" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); height: 200px; border-radius: 8px 8px 0 0;"></div>
+                    <h3>${course.title}</h3>
+                    <p>${course.description}</p>
+                    <p style="font-size: 12px; color: #7f8c8d;">By ${course.providerName || 'LearnHub'}</p>
+                </div>
+            `).join('');
+        }
+
+        function loadSampleCourses() {
+            const sampleCourses = [
+                { id: '1', title: "Java Programming", description: "Learn Java from basics to advanced concepts", enrolledStudentIds: [1,2,3], providerName: "LearnHub" },
+                { id: '2', title: "Web Development", description: "Master HTML, CSS, and JavaScript for web development", enrolledStudentIds: [1,2], providerName: "LearnHub" },
+                { id: '3', title: "Python for Data Science", description: "Learn Python programming with a focus on data science libraries", enrolledStudentIds: [1], providerName: "LearnHub" }
+            ];
+            displayCourses(sampleCourses);
+        }
+
+        function openCourseDetail(event, courseId, title, description, studentCount, provider) {
+            event.preventDefault();
+            const modal = document.getElementById('courseModal');
+            document.getElementById('modalTitle').textContent = title;
+            document.getElementById('modalDescription').textContent = description;
+            document.getElementById('modalStudents').textContent = studentCount;
+            document.getElementById('modalProvider').textContent = provider;
+            document.getElementById('enrollBtn').onclick = () => enrollCourse(courseId, title);
+            modal.style.display = 'block';
+        }
+
+        function enrollCourse(courseId, title) {
+            if (!authToken || !userId) {
+                alert('Please login to enroll in a course');
+                window.location.href = 'login.html';
+                return;
+            }
+
+            fetch(`${API_BASE_URL}/courses/${courseId}/enroll?studentId=${userId}`, {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${authToken}` }
+            })
+            .then(response => response.json())
+            .then(data => {
+                alert('Successfully enrolled in ' + title);
+                document.getElementById('courseModal').style.display = 'none';
+                window.location.href = 'mycourses.html';
+            })
+            .catch(error => {
+                alert('Error enrolling in course: ' + error.message);
+            });
+        }
+
+        // Modal close functionality
+        document.querySelector('.close').onclick = function() {
+            document.getElementById('courseModal').style.display = 'none';
+        }
+
+        window.onclick = function(event) {
+            const modal = document.getElementById('courseModal');
+            if (event.target == modal) {
+                modal.style.display = 'none';
+            }
+        }
+    </script>
+</body>
+</html>

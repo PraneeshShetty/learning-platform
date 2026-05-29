@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Courses - LearnHub</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .user-profile-btn {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+        .user-profile-btn:hover {
+            background: #2980b9;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <h1 class="logo">🎓 LearnHub</h1>
+            <div class="nav-links">
+                <a href="index.html" class="nav-link">Browse Courses</a>
+                <a href="mycourses.html" class="nav-link active highlight">My Courses</a>
+                <button class="user-profile-btn" id="userBtn" onclick="handleUserAction()">Login</button>
+            </div>
+        </div>
+    </nav>
+
+    <section class="hero">
+        <div class="hero-content">
+            <h2>My Learning Journey</h2>
+            <p>Continue learning and advance your skills</p>
+        </div>
+    </section>
+
+    <section class="courses-section">
+        <div class="container">
+            <h3 class="section-title">📚 Your Enrolled Courses</h3>
+            <div id="list" class="course-list"></div>
+            <div id="empty-message" style="text-align: center; margin-top: 40px; color: #cbd5e1; grid-column: 1/-1;"></div>
+        </div>
+    </section>
+
+    <footer class="footer">
+        <div class="footer-content">
+            <p>&copy; 2024 LearnHub. All rights reserved.</p>
+            <div class="footer-links">
+                <a href="#">About</a>
+                <a href="#">Contact</a>
+                <a href="#">Privacy</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        const API_BASE_URL = 'http://127.0.0.1:8080';
+        let enrolledCourseIds = [];
+        let currentUserId = localStorage.getItem('userId');
+        let authToken = localStorage.getItem('authToken');
+
+        window.addEventListener('load', () => {
+            updateUserButton();
+            if (currentUserId && authToken) {
+                loadEnrolledCourses();
+            } else {
+                showNotLoggedIn();
+            }
+        });
+
+        function updateUserButton() {
+            const userBtn = document.getElementById('userBtn');
+            if (currentUserId && authToken) {
+                const fullName = localStorage.getItem('fullName') || 'User';
+                userBtn.textContent = fullName + ' (Logout)';
+                userBtn.style.background = '#e74c3c';
+            } else {
+                userBtn.textContent = 'Login';
+                userBtn.style.background = '#3498db';
+            }
+        }
+
+        function handleUserAction() {
+            if (currentUserId && authToken) {
+                logout();
+            } else {
+                window.location.href = 'login.html';
+            }
+        }
+
+        async function loadEnrolledCourses() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/courses/student/${currentUserId}`, {
+                    headers: { 'Authorization': `Bearer ${authToken}` }
+                });
+                const enrolledCourses = await response.json();
+                displayCourses(enrolledCourses);
+            } catch (error) {
+                console.error('Error loading enrolled courses:', error);
+                showError('Error loading your courses');
+            }
+        }
+
+        function displayCourses(courses) {
+            const listDiv = document.getElementById('list');
+            const emptyMsg = document.getElementById('empty-message');
+
+            if (!courses || courses.length === 0) {
+                listDiv.innerHTML = '';
+                emptyMsg.innerHTML = `
+                    <div style="padding: 40px;">
+                        <h3 style="font-size: 24px; margin-bottom: 20px;">You haven't enrolled in any courses yet.</h3>
+                        <p style="font-size: 18px; margin-bottom: 30px;">Start your learning journey today!</p>
+                        <a href="index.html" style="display: inline-block; background: linear-gradient(135deg, #3b82f6, #10b981); color: white; padding: 15px 40px; border-radius: 30px; text-decoration: none; font-weight: bold; transition: all 0.3s;">Browse Courses</a>
+                    </div>
+                `;
+            } else {
+                listDiv.innerHTML = courses.map(course => `
+                    <div class="course-card">
+                        <h3>${course.title}</h3>
+                        <p>${course.description}</p>
+                        <p style="font-size: 12px; color: #7f8c8d;">Provider: ${course.providerName || 'LearnHub'}</p>
+                        <p>✅ Enrolled</p>
+                        <div style="display: flex; gap: 10px;">
+                            <button style="flex: 1; padding: 10px; background: #3498db; color: white; border: none; border-radius: 4px; cursor: pointer;">View Course</button>
+                            <button onclick="unenrollCourse('${course.id}', '${course.title}')" style="background: #ef4444; flex: 1; color: white; border: none; border-radius: 4px; cursor: pointer;">Unenroll</button>
+                        </div>
+                    </div>
+                `).join('');
+                emptyMsg.innerHTML = '';
+            }
+        }
+
+        async function unenrollCourse(courseId, title) {
+            if (confirm(`Are you sure you want to unenroll from "${title}"?`)) {
+                try {
+                    const response = await fetch(
+                        `${API_BASE_URL}/courses/${courseId}/unenroll?studentId=${currentUserId}`,
+                        {
+                            method: 'DELETE',
+                            headers: { 'Authorization': `Bearer ${authToken}` }
+                        }
+                    );
+
+                    if (response.ok) {
+                        alert('Successfully unenrolled from the course');
+                        loadEnrolledCourses();
+                    } else {
+                        alert('Error unenrolling from course');
+                    }
+                } catch (error) {
+                    alert('Error: ' + error.message);
+                }
+            }
+        }
+
+        function showNotLoggedIn() {
+            const listDiv = document.getElementById('list');
+            const emptyMsg = document.getElementById('empty-message');
+            listDiv.innerHTML = '';
+            emptyMsg.innerHTML = `
+                <div style="padding: 40px;">
+                    <h3 style="font-size: 24px; margin-bottom: 20px;">Please log in to view your courses</h3>
+                    <p style="font-size: 18px; margin-bottom: 30px;">Sign in or create an account to start learning</p>
+                    <button onclick="window.location.href='login.html'" style="display: inline-block; background: linear-gradient(135deg, #3b82f6, #10b981); color: white; padding: 15px 40px; border-radius: 30px; text-decoration: none; font-weight: bold; transition: all 0.3s; cursor: pointer; border: none;">Go to Login</button>
+                </div>
+            `;
+        }
+
+        function showError(message) {
+            const emptyMsg = document.getElementById('empty-message');
+            emptyMsg.innerHTML = `<p style="color: #e74c3c; font-size: 16px;">${message}</p>`;
+        }
+
+        function logout() {
+            localStorage.clear();
+            currentUserId = null;
+            authToken = null;
+            updateUserButton();
+            showNotLoggedIn();
+        }
+    </script>
+
+</body>
+</html>
